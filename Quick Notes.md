@@ -1,0 +1,1 @@
+Quick mental model: @Controller('members') → URL prefix; Zod schemas → shape of body/query/params; constructor injection → MembersService; @Get(':id') → one resource by path; @HttpCode(204) → delete with no body; idSchema → shared UUID validation in src/common/query.ts.
