@@ -4,6 +4,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -76,5 +77,37 @@ export const projects = pgTable(
   ],
 );
 
+export const webhookEventStatus = pgEnum('webhook_event_status', [
+  'pending',
+  'processed',
+]);
+
+export const webhookEvents = pgTable(
+  'webhook_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    eventId: text('event_id').notNull().unique(),
+    payload: jsonb('payload').notNull(),
+    status: webhookEventStatus('status').notNull().default('pending'),
+    receivedAt: timestamp('received_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index('webhook_events_status_received_idx').on(t.status, t.receivedAt)],
+);
+
+export const processedEvents = pgTable('processed_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  eventId: text('event_id')
+    .notNull()
+    .unique()
+    .references(() => webhookEvents.eventId),
+  processedAt: timestamp('processed_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 export type Member = typeof members.$inferSelect;
 export type Project = typeof projects.$inferSelect;
+export type WebhookEvent = typeof webhookEvents.$inferSelect;
+export type ProcessedEvent = typeof processedEvents.$inferSelect;

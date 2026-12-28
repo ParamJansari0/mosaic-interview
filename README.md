@@ -40,6 +40,28 @@ curl -X POST localhost:3000/members -H 'content-type: application/json' \
 
 Errors: 400 invalid input, 404 not found, 409 duplicate email.
 
+## Order webhooks
+
+`POST /webhooks/orders` accepts upstream order notifications. Set `WEBHOOK_SECRET` in `.env` (see `.env.example`).
+
+Storage is **Postgres** (same database as the CRUD API): events are inserted into `webhook_events` before the HTTP response, so a crash after ack still leaves a durable record. A unique index on `event_id` deduplicates retries. Processing is **asynchronous** via an in-process worker (`OrderEventsProcessor`) that logs each event and inserts into `processed_events`; on startup it drains any `pending` rows so deliveries hours late are still handled.
+
+Sign the **raw JSON body** with HMAC-SHA256 and send it in the `X-Signature` header (hex, or `sha256=<hex>`).
+
+```sh
+BODY='{"event_id":"evt-1","type":"order.updated","order_id":"ord-42"}'
+SIG=$(node -e 'const {createHmac}=require("crypto"); const b=process.argv[1]; const s=process.env.WEBHOOK_SECRET; console.log(createHmac("sha256",s).update(b).digest("hex"))' "$BODY")
+export WEBHOOK_SECRET=dev-webhook-secret-for-local-testing
+
+curl -s -X POST localhost:3000/webhooks/orders \
+  -H 'content-type: application/json' -H "X-Signature: $SIG" -d "$BODY"
+# → {"status":"accepted","eventId":"evt-1"}
+
+# Same body again → {"status":"duplicate","eventId":"evt-1"}
+```
+
+`npm run test:e2e` covers accept, deduplication, bad signatures, and invalid payloads.
+
 ## How a request flows
 
 1. The controller declares a Zod schema for each parameter.

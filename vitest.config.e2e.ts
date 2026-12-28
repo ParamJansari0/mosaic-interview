@@ -10,6 +10,7 @@ export default defineConfig({
     // A separate database, so running tests never touches development data.
     env: {
       DATABASE_URL: 'postgres://postgres:postgres@localhost:5433/crud_api_test',
+      WEBHOOK_SECRET: 'e2e-webhook-secret',
     },
   },
 });
